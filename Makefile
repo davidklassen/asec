@@ -1,4 +1,4 @@
-.PHONY: build tidy lint test vuln
+.PHONY: build tidy lint test vuln release-check
 
 build:
 	go build -o bin/asec ./cmd/asec
@@ -16,3 +16,7 @@ test:
 
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+release-check:
+	goreleaser check
+	goreleaser release --snapshot --clean
