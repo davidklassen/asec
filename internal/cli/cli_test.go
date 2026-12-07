@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -41,6 +42,7 @@ func asec(t *testing.T, read func(context.Context, store.Config) (map[string]str
 		Out:     &out,
 		Err:     &errOut,
 		Environ: []string{"ASEC_TEST_PRINT=API_KEY", "API_KEY=from the host"},
+		Version: "v0.1.0",
 		Read:    read,
 	})
 	return result{code, out.String(), errOut.String()}
@@ -112,6 +114,12 @@ func TestMainCommands(t *testing.T) {
 			read: secrets,
 			args: []string{"get", "OTHER"},
 			want: result{code: 1, err: "asec get: the store has no secret OTHER\n"},
+		},
+		{
+			name: "version",
+			read: loggedOut,
+			args: []string{"version"},
+			want: result{out: "asec v0.1.0 " + runtime.GOOS + "/" + runtime.GOARCH + "\n"},
 		},
 		{
 			name: "unknown command",
