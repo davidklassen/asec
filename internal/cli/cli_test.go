@@ -101,6 +101,12 @@ func TestMainCommands(t *testing.T) {
 			want: result{code: 2, err: usage},
 		},
 		{
+			name: "run without --",
+			read: secrets,
+			args: []string{"run", self},
+			want: result{code: 2, err: usage},
+		},
+		{
 			name: "get",
 			read: secrets,
 			args: []string{"get", "API_KEY"},
