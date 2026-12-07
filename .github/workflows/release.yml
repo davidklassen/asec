@@ -1,0 +1,57 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: sh release/notes.sh "$GITHUB_REF_NAME" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.18.3
+          args: release --clean --skip=publish
+        env:
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+      - name: Check that asec prints the version of the tag
+        run: |
+          tar -xzf dist/asec-darwin-arm64.tar.gz -C "$RUNNER_TEMP" asec
+          "$RUNNER_TEMP/asec" version | tee /dev/stderr | grep -qx "asec $GITHUB_REF_NAME darwin/arm64"
+      # GoReleaser goes on when Apple gives no answer in 10 minutes.
+      - name: Check that Apple notarized the macOS binaries
+        run: |
+          for arch in arm64 amd64; do
+            mkdir "$RUNNER_TEMP/$arch"
+            tar -xzf "dist/asec-darwin-$arch.tar.gz" -C "$RUNNER_TEMP/$arch" asec
+            codesign -v -R="notarized" --check-notarization "$RUNNER_TEMP/$arch/asec"
+          done
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/*.tar.gz dist/checksums.txt release/install.sh

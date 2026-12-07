@@ -4,11 +4,21 @@ asec (Agent SECurity) gives secrets to local development processes. No
 plaintext secret stays in a file or in the shell environment of the
 host, so a coding agent does not find one by accident.
 
-## Build
+## Install
+
+With Homebrew, on macOS:
 
 ```sh
-make build
+brew install davidklassen/tap/asec
 ```
+
+With the install script, on macOS and Linux:
+
+```sh
+curl -fsSL https://github.com/davidklassen/asec/releases/latest/download/install.sh | sh
+```
+
+The script installs asec to `~/.local/bin`.
 
 ## Config
 
@@ -69,5 +79,6 @@ services:
 ## Development
 
 ```sh
+make build
 make tidy lint test
 ```
