@@ -105,13 +105,11 @@ func compose(env Env, args []string) int {
 }
 
 func run(env Env, args []string) int {
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
-	}
-	if len(args) == 0 {
+	if len(args) < 2 || args[0] != "--" {
 		fmt.Fprint(env.Err, usage)
 		return exitInvalid
 	}
+	args = args[1:]
 	secrets, err := env.secrets()
 	if err != nil {
 		fmt.Fprintf(env.Err, "asec run: %v\n", err)
