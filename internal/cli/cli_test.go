@@ -3,45 +3,34 @@ package cli
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/davidklassen/asec/internal/store"
 )
-
-// TestMain makes the test binary a command for asec run: with ASEC_TEST_PRINT
-// set, it prints the value of that variable and exits with code 3.
-func TestMain(m *testing.M) {
-	if name := os.Getenv("ASEC_TEST_PRINT"); name != "" {
-		fmt.Println(os.Getenv(name))
-		os.Exit(3)
-	}
-	os.Exit(m.Run())
-}
 
 type result struct {
 	code     int
 	out, err string
 }
 
-func asec(t *testing.T, read func(store.Config) (map[string]string, error), args ...string) result {
+// project makes a directory with asec.yaml the current directory.
+func project(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	if err := os.WriteFile(store.ConfigFile, []byte("store: sops\nfile: secrets.yaml\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func asec(t *testing.T, read func(store.Config) (map[string]string, error), args ...string) result {
+	t.Helper()
+	project(t)
 	var out, errOut bytes.Buffer
-	code := Main(args, Env{
-		In:      strings.NewReader(""),
-		Out:     &out,
-		Err:     &errOut,
-		Environ: []string{"ASEC_TEST_PRINT=API_KEY", "API_KEY=from the host"},
-		Version: "v0.1.0",
-		Read:    read,
-	})
+	code := Main(args, Env{Out: &out, Err: &errOut, Version: "v0.1.0", Read: read})
 	return result{code, out.String(), errOut.String()}
 }
 
@@ -54,10 +43,6 @@ func loggedOut(store.Config) (map[string]string, error) {
 }
 
 func TestMainCommands(t *testing.T) {
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		name string
 		read func(store.Config) (map[string]string, error)
@@ -83,15 +68,9 @@ func TestMainCommands(t *testing.T) {
 			args: []string{"compose", "--project-name=demo", "down", "asec"},
 		},
 		{
-			name: "run",
-			read: secrets,
-			args: []string{"run", "--", self},
-			want: result{code: 3, out: "k1\n"},
-		},
-		{
 			name: "run without login",
 			read: loggedOut,
-			args: []string{"run", "--", self},
+			args: []string{"run", "--", "sh"},
 			want: result{code: 1, err: "asec run: the login is not valid\n"},
 		},
 		{
@@ -103,7 +82,7 @@ func TestMainCommands(t *testing.T) {
 		{
 			name: "run without --",
 			read: secrets,
-			args: []string{"run", self},
+			args: []string{"run", "sh"},
 			want: result{code: 2, err: usage},
 		},
 		{
@@ -138,6 +117,30 @@ func TestMainCommands(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRun(t *testing.T) {
+	project(t)
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	var args, environ []string
+	code := Main([]string{"run", "--", "sh", "-c", "true"}, Env{
+		Environ: []string{"HOME=/home/dev", "API_KEY=from the host"},
+		Read:    secrets,
+		Exec: func(p string, a, e []string) error {
+			path, args, environ = p, a, e
+			return nil
+		},
+	})
+	wantArgs := []string{"sh", "-c", "true"}
+	wantEnviron := []string{"HOME=/home/dev", "API_KEY=k1", "CERT=line one\nline two"}
+	if code != 0 || path != sh || !slices.Equal(args, wantArgs) || !slices.Equal(environ, wantEnviron) {
+		t.Errorf("got code %d, path %s, args %q, environ %q, want code 0, path %s, args %q, environ %q",
+			code, path, args, environ, sh, wantArgs, wantEnviron)
 	}
 }
 

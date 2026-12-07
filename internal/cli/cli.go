@@ -3,7 +3,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -30,11 +29,12 @@ Docker Compose runs asec compose for a provider service of type asec.
 `
 
 type Env struct {
-	In       io.Reader
 	Out, Err io.Writer
 	// Environ is the environment of asec, as os.Environ gives it.
 	Environ []string
 	Version string
+	// Exec replaces asec with a command, as syscall.Exec does.
+	Exec func(path string, args, environ []string) error
 	// Read returns the secrets of a store, by name.
 	Read func(c store.Config) (map[string]string, error)
 }
@@ -115,18 +115,21 @@ func run(env Env, args []string) int {
 		fmt.Fprintf(env.Err, "asec run: %v\n", err)
 		return exitFailed
 	}
-	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = env.In, env.Out, env.Err
-	cmd.Env = slices.Clone(env.Environ)
-	for name, value := range secrets {
-		cmd.Env = append(cmd.Env, name+"="+value)
-	}
-	err = cmd.Run()
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		// The code is -1 when a signal ended the command.
-		return max(exit.ExitCode(), exitFailed)
-	}
+	path, err := exec.LookPath(args[0])
 	if err != nil {
+		fmt.Fprintf(env.Err, "asec run: %v\n", err)
+		return exitFailed
+	}
+	// A secret replaces a variable of asec with the same name.
+	environ := slices.DeleteFunc(slices.Clone(env.Environ), func(v string) bool {
+		name, _, _ := strings.Cut(v, "=")
+		_, ok := secrets[name]
+		return ok
+	})
+	for _, name := range slices.Sorted(maps.Keys(secrets)) {
+		environ = append(environ, name+"="+secrets[name])
+	}
+	if err := env.Exec(path, args, environ); err != nil {
 		fmt.Fprintf(env.Err, "asec run: %v\n", err)
 		return exitFailed
 	}
