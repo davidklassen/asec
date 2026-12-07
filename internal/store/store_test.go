@@ -39,6 +39,11 @@ func TestLoad(t *testing.T) {
 			err:    "asec.yaml: store is missing",
 		},
 		{
+			name:   "empty",
+			config: "# no content\n",
+			err:    "asec.yaml: store is missing",
+		},
+		{
 			name:   "unknown store",
 			config: "store: vault\n",
 			err:    `asec.yaml: unknown store "vault"`,
@@ -84,6 +89,7 @@ func TestParseAWS(t *testing.T) {
 		{name: "nested map", value: `{"A": {"B": "x"}}`, err: "A: the value is not text"},
 		{name: "null", value: `{"A": null}`, err: "A: the value is not text"},
 		{name: "not an object", value: `plain`, err: "the value is not a JSON object"},
+		{name: "empty", value: `null`, err: "the value is not a JSON object"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,11 +119,38 @@ func TestParseSops(t *testing.T) {
 		{name: "list", data: "A: [x]\n", err: "A: the value is not text"},
 		{name: "nested map", data: "A:\n  B: x\n", err: "A: the value is not text"},
 		{name: "null", data: "A:\n", err: "A: the value is not text"},
+		{name: "not a map", data: "plain\n", err: "the file is not a YAML map"},
+		{name: "empty", data: "", err: "the file is not a YAML map"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := parseSops([]byte(tt.data))
 			check(t, got, err, tt.want, tt.err)
+		})
+	}
+}
+
+func TestOutput(t *testing.T) {
+	tests := []struct {
+		name, script string
+		want, err    string
+	}{
+		{name: "output", script: "echo out", want: "out\n"},
+		{name: "error text", script: "echo 'not logged in' >&2; exit 3", err: "not logged in"},
+		{name: "no error text", script: "exit 3", err: "exit status 3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := output("sh", "-c", tt.script)
+			if tt.err != "" {
+				if err == nil || err.Error() != tt.err {
+					t.Fatalf("got error %v, want %s", err, tt.err)
+				}
+				return
+			}
+			if err != nil || string(got) != tt.want {
+				t.Errorf("got %q and error %v, want %q", got, err, tt.want)
+			}
 		})
 	}
 }

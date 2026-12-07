@@ -26,7 +26,7 @@ func parseAWS(out []byte) (map[string]string, error) {
 		return nil, errors.New("the value is binary")
 	}
 	var raw map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(*secret.SecretString), &raw); err != nil {
+	if err := json.Unmarshal([]byte(*secret.SecretString), &raw); err != nil || raw == nil {
 		return nil, errors.New("the value is not a JSON object")
 	}
 	secrets := make(map[string]string, len(raw))

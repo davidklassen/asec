@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 
@@ -36,7 +37,8 @@ func Load() (Config, error) {
 	var c Config
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
-	if err := dec.Decode(&c); err != nil {
+	// Decode returns io.EOF for a file with no content.
+	if err := dec.Decode(&c); err != nil && !errors.Is(err, io.EOF) {
 		return Config{}, fmt.Errorf("%s: %w", ConfigFile, err)
 	}
 	switch c.Store {
@@ -80,12 +82,11 @@ func Read(c Config) (map[string]string, error) {
 // output runs the command of a store and returns its standard output. The
 // error holds what the command writes to standard error.
 func output(name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if _, ok := errors.AsType[*exec.ExitError](err); ok {
-		return nil, errors.New(string(bytes.TrimSpace(stderr.Bytes())))
+	out, err := exec.Command(name, args...).Output()
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		if text := bytes.TrimSpace(exit.Stderr); len(text) > 0 {
+			return nil, errors.New(string(text))
+		}
 	}
 	return out, err
 }

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 
 	"go.yaml.in/yaml/v3"
@@ -16,8 +17,8 @@ func readSops(c Config) (map[string]string, error) {
 
 func parseSops(data []byte) (map[string]string, error) {
 	var raw map[string]yaml.Node
-	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("the file is not a YAML map: %w", err)
+	if err := yaml.Unmarshal(data, &raw); err != nil || raw == nil {
+		return nil, errors.New("the file is not a YAML map")
 	}
 	secrets := make(map[string]string, len(raw))
 	for name, v := range raw {
