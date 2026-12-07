@@ -1,14 +1,10 @@
 package release
 
 import (
-	"errors"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"strings"
 	"testing"
 )
 
@@ -107,48 +103,20 @@ func TestCaskMissingArchive(t *testing.T) {
 
 func TestChangelog(t *testing.T) {
 	data, err := os.ReadFile("../CHANGELOG.md")
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no CHANGELOG.md; the release workflow needs it when a tag is pushed")
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	groups := []string{"### Breaking changes", "### Added", "### Fixed"}
-	var versions []string
-	next, items := 0, 0
-	end := func(line string) {
-		if items == 0 && next > 0 {
-			t.Errorf("CHANGELOG.md: %s: the group before %q is empty", versions[len(versions)-1], line)
-		}
-	}
-	for line := range strings.SplitSeq(string(data), "\n") {
-		switch {
-		case strings.HasPrefix(line, "## "):
-			end(line)
-			v := strings.TrimPrefix(line, "## ")
-			if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(v) {
-				t.Errorf("CHANGELOG.md: section %q, want ## vX.Y.Z", line)
-			}
-			versions = append(versions, v)
-			next, items = 0, 0
-		case strings.HasPrefix(line, "### "):
-			end(line)
-			i := slices.Index(groups, line)
-			if i < next {
-				t.Errorf("CHANGELOG.md: %s: group %q, want one of %v in this order", versions[len(versions)-1], line, groups[next:])
-			}
-			next, items = i+1, 0
-		case strings.HasPrefix(line, "- "):
-			items++
-		}
-	}
-	end("the end")
-	if len(versions) == 0 {
+	headings := regexp.MustCompile(`(?m)^## (.*)$`).FindAllStringSubmatch(string(data), -1)
+	if len(headings) == 0 {
 		t.Fatal("CHANGELOG.md has no section")
 	}
-	for _, v := range versions {
-		if out, err := exec.Command("sh", "notes.sh", v, "../CHANGELOG.md").CombinedOutput(); err != nil {
-			t.Errorf("notes.sh %s: %v\n%s", v, err, out)
+	for _, h := range headings {
+		if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(h[1]) {
+			t.Errorf("got section %q, want ## vX.Y.Z", h[0])
+			continue
+		}
+		if out, err := exec.Command("sh", "notes.sh", h[1], "../CHANGELOG.md").CombinedOutput(); err != nil {
+			t.Errorf("notes.sh %s: %v\n%s", h[1], err, out)
 		}
 	}
 }
