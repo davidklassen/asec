@@ -80,8 +80,7 @@ type message struct {
 }
 
 // compose handles the call of Docker Compose:
-// asec compose --project-name=<name> up|down <service>. Compose also calls
-// asec compose metadata.
+// asec compose --project-name=<name> up|down <service>.
 func compose(ctx context.Context, env Env, args []string) int {
 	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-") })
 	if len(args) == 0 {
@@ -101,9 +100,6 @@ func compose(ctx context.Context, env Env, args []string) int {
 		}
 		return exitOK
 	case "down":
-		return exitOK
-	case "metadata":
-		out.Encode(map[string]string{"description": "Gives the secrets of the project to the services that depend on this service."})
 		return exitOK
 	}
 	fmt.Fprintf(env.Err, "asec compose: unknown command %q\n", args[0])
