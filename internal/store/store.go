@@ -3,12 +3,10 @@ package store
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -29,9 +27,9 @@ type Config struct {
 	File string `yaml:"file"`
 }
 
-// Load reads asec.yaml in dir.
-func Load(dir string) (Config, error) {
-	data, err := os.ReadFile(filepath.Join(dir, ConfigFile))
+// Load reads asec.yaml in the current directory.
+func Load() (Config, error) {
+	data, err := os.ReadFile(ConfigFile)
 	if err != nil {
 		return Config{}, err
 	}
@@ -50,7 +48,6 @@ func Load(dir string) (Config, error) {
 		if c.File == "" {
 			return Config{}, fmt.Errorf("%s: store %s needs file", ConfigFile, c.Store)
 		}
-		c.File = filepath.Join(dir, c.File)
 	case "":
 		return Config{}, fmt.Errorf("%s: store is missing", ConfigFile)
 	default:
@@ -60,7 +57,7 @@ func Load(dir string) (Config, error) {
 }
 
 // Read returns the secrets of the store of c, by name.
-func Read(ctx context.Context, c Config) (map[string]string, error) {
+func Read(c Config) (map[string]string, error) {
 	var (
 		what    string
 		secrets map[string]string
@@ -69,10 +66,10 @@ func Read(ctx context.Context, c Config) (map[string]string, error) {
 	switch c.Store {
 	case awsSecretsManager:
 		what = "AWS secret " + c.Secret
-		secrets, err = readAWS(ctx, c)
+		secrets, err = readAWS(c)
 	case sops:
 		what = "sops file " + c.File
-		secrets, err = readSops(ctx, c)
+		secrets, err = readSops(c)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", what, err)
@@ -82,8 +79,8 @@ func Read(ctx context.Context, c Config) (map[string]string, error) {
 
 // output runs the command of a store and returns its standard output. The
 // error holds what the command writes to standard error.
-func output(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+func output(name string, args ...string) ([]byte, error) {
+	cmd := exec.Command(name, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
