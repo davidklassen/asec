@@ -32,20 +32,15 @@ func TestNotes(t *testing.T) {
 	if err := os.WriteFile(path, []byte(changelog), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct{ tag, file, want, wantErr string }{
+	cases := []struct{ tag, want, wantErr string }{
 		{tag: "v0.2.0", want: "### Breaking changes\n\n- A break.\n\n### Added\n\n- A module.\n"},
 		{tag: "v0.1.0", want: "### Added\n\n- The first module.\n"},
 		{tag: "v0.3.0", wantErr: "notes.sh: " + path + " has no section ## v0.3.0\n"},
-		{tag: "v0.1.0", file: path + ".missing", wantErr: "notes.sh: " + path + ".missing does not exist\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.tag, func(t *testing.T) {
 			var stderr []byte
-			file := path
-			if tc.file != "" {
-				file = tc.file
-			}
-			out, err := exec.Command("sh", "notes.sh", tc.tag, file).Output()
+			out, err := exec.Command("sh", "notes.sh", tc.tag, path).Output()
 			if ee, ok := err.(*exec.ExitError); ok {
 				stderr = ee.Stderr
 			}

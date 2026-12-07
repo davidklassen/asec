@@ -3,10 +3,6 @@
 
 set -eu
 
-[ -f "$2" ] || {
-	echo "notes.sh: $2 does not exist" >&2
-	exit 1
-}
 notes=$(awk -v head="## $1" '
 	$0 == head { found = 1; next }
 	found && /^## / { exit }

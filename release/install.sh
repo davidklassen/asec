@@ -18,7 +18,7 @@ main() {
 	Darwin/arm64) platform=darwin-arm64 ;;
 	Darwin/x86_64) platform=darwin-amd64 ;;
 	Linux/x86_64) platform=linux-amd64 ;;
-	Linux/aarch64 | Linux/arm64) platform=linux-arm64 ;;
+	Linux/aarch64) platform=linux-arm64 ;;
 	*) fail "asec has no build for $os $arch; it runs on macOS and Linux, on amd64 and arm64" ;;
 	esac
 	url=https://github.com/davidklassen/asec/releases/latest/download
@@ -33,12 +33,10 @@ main() {
 
 	tar -xzf "$tmp/$archive" -C "$tmp" asec
 	mkdir -p "$dir"
-	# A move in one directory replaces a running asec without a gap.
-	cp "$tmp/asec" "$dir/.asec.new"
-	chmod 755 "$dir/.asec.new"
-	mv -f "$dir/.asec.new" "$dir/asec"
+	# A copy over a running asec fails; a move replaces it.
+	mv -f "$tmp/asec" "$dir/asec"
 	echo "installed $dir/asec"
-	"$dir/asec" version || fail "$dir/asec does not run"
+	"$dir/asec" version
 
 	case :$PATH: in
 	*:"$dir":*) ;;
