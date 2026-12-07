@@ -109,9 +109,10 @@ func TestInstall(t *testing.T) {
 				}
 				return
 			}
-			want := "installed " + filepath.Join(bin, "asec") + "\n" + tt.want + "\n"
-			if err != nil || !strings.HasPrefix(string(out), want) {
-				t.Errorf("got error %v and output %q, want it to start with %q", err, out, want)
+			want := "installed " + filepath.Join(bin, "asec") + "\n" + tt.want + "\n" +
+				bin + " is not in PATH; add it with:\nexport PATH=\"" + bin + ":$PATH\"\n"
+			if err != nil || string(out) != want {
+				t.Errorf("got error %v and output %q, want %q", err, out, want)
 			}
 		})
 	}

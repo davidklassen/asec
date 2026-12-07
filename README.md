@@ -23,7 +23,8 @@ The script installs asec to `~/.local/bin`.
 ## Config
 
 `asec.yaml` names the store of the project. asec reads it from the
-current directory.
+current directory. A store holds a map: each key is the name of an
+environment variable, and each value is text.
 
 ```yaml
 store: aws-secrets-manager
@@ -31,16 +32,14 @@ secret: myapp/dev
 region: us-east-1
 ```
 
-The AWS secret holds a JSON object. Each key is the name of an
-environment variable.
+The AWS secret holds the map as a JSON object.
 
 ```yaml
 store: sops
 file: secrets.dev.yaml
 ```
 
-The sops file is a YAML map. Each key is the name of an environment
-variable.
+The sops file holds the map as YAML.
 
 ## Use
 
@@ -70,10 +69,19 @@ services:
     depends_on: [asec]
 ```
 
+A secret replaces a variable of the same name: one in the environment
+of `asec run`, and one under `environment:` of a Compose service.
+
+Print the version:
+
+```sh
+asec version
+```
+
 ## Requirements
 
-- The command of the store: `aws` for `aws-secrets-manager`, `sops` for
-  `sops`.
+- The command of the store: `aws` for `aws-secrets-manager`, `sops` 3.9
+  or later for `sops`.
 - Docker Compose 5.2 or later, for the provider service.
 
 ## Development

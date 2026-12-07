@@ -104,6 +104,18 @@ func TestMainCommands(t *testing.T) {
 			want: result{out: "asec v0.1.0 " + runtime.GOOS + "/" + runtime.GOARCH + "\n"},
 		},
 		{
+			name: "version with an argument",
+			read: loggedOut,
+			args: []string{"version", "now"},
+			want: result{code: 2, err: usage},
+		},
+		{
+			name: "help",
+			read: loggedOut,
+			args: []string{"help"},
+			want: result{out: usage},
+		},
+		{
 			name: "unknown command",
 			read: secrets,
 			args: []string{"list"},

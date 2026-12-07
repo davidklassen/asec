@@ -9,4 +9,5 @@
 - `asec get <name>` prints one secret.
 - `asec compose` is a Docker Compose provider. It gives the secrets to
   the services that depend on the provider service.
+- `asec version` prints the version.
 - The stores `aws-secrets-manager` and `sops`.
