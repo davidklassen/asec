@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -24,6 +25,7 @@ const (
 const usage = `usage:
   asec run -- <command> [<argument>...]
   asec get <name>
+  asec version
 
 Docker Compose runs asec compose for a provider service of type asec.
 `
@@ -34,6 +36,7 @@ type Env struct {
 	Out, Err io.Writer
 	// Environ is the environment of asec, as os.Environ gives it.
 	Environ []string
+	Version string
 	// Read returns the secrets of a store, by name.
 	Read func(ctx context.Context, c store.Config) (map[string]string, error)
 }
@@ -51,6 +54,9 @@ func Main(ctx context.Context, args []string, env Env) int {
 		return run(ctx, env, args[1:])
 	case "get":
 		return get(ctx, env, args[1:])
+	case "version":
+		fmt.Fprintf(env.Out, "asec %s %s/%s\n", env.Version, runtime.GOOS, runtime.GOARCH)
+		return exitOK
 	case "help", "-h", "--help":
 		fmt.Fprint(env.Out, usage)
 		return exitOK
