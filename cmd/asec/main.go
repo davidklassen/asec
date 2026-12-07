@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -18,8 +17,7 @@ func main() {
 		signal.Notify(make(chan os.Signal, 1), os.Interrupt)
 	}
 	info, _ := debug.ReadBuildInfo()
-	os.Exit(cli.Main(context.Background(), os.Args[1:], cli.Env{
-		Dir:     ".",
+	os.Exit(cli.Main(os.Args[1:], cli.Env{
 		In:      os.Stdin,
 		Out:     os.Stdout,
 		Err:     os.Stderr,

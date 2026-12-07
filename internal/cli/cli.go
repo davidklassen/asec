@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,29 +30,28 @@ Docker Compose runs asec compose for a provider service of type asec.
 `
 
 type Env struct {
-	Dir      string
 	In       io.Reader
 	Out, Err io.Writer
 	// Environ is the environment of asec, as os.Environ gives it.
 	Environ []string
 	Version string
 	// Read returns the secrets of a store, by name.
-	Read func(ctx context.Context, c store.Config) (map[string]string, error)
+	Read func(c store.Config) (map[string]string, error)
 }
 
 // Main runs the command in args and returns the exit code.
-func Main(ctx context.Context, args []string, env Env) int {
+func Main(args []string, env Env) int {
 	if len(args) == 0 {
 		fmt.Fprint(env.Err, usage)
 		return exitInvalid
 	}
 	switch args[0] {
 	case "compose":
-		return compose(ctx, env, args[1:])
+		return compose(env, args[1:])
 	case "run":
-		return run(ctx, env, args[1:])
+		return run(env, args[1:])
 	case "get":
-		return get(ctx, env, args[1:])
+		return get(env, args[1:])
 	case "version":
 		fmt.Fprintf(env.Out, "asec %s %s/%s\n", env.Version, runtime.GOOS, runtime.GOARCH)
 		return exitOK
@@ -65,12 +63,12 @@ func Main(ctx context.Context, args []string, env Env) int {
 	return exitInvalid
 }
 
-func (env Env) secrets(ctx context.Context) (map[string]string, error) {
-	c, err := store.Load(env.Dir)
+func (env Env) secrets() (map[string]string, error) {
+	c, err := store.Load()
 	if err != nil {
 		return nil, err
 	}
-	return env.Read(ctx, c)
+	return env.Read(c)
 }
 
 // message is one line of the provider protocol of Docker Compose.
@@ -81,7 +79,7 @@ type message struct {
 
 // compose handles the call of Docker Compose:
 // asec compose --project-name=<name> up|down <service>.
-func compose(ctx context.Context, env Env, args []string) int {
+func compose(env Env, args []string) int {
 	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-") })
 	if len(args) == 0 {
 		fmt.Fprint(env.Err, usage)
@@ -90,7 +88,7 @@ func compose(ctx context.Context, env Env, args []string) int {
 	out := json.NewEncoder(env.Out)
 	switch args[0] {
 	case "up":
-		secrets, err := env.secrets(ctx)
+		secrets, err := env.secrets()
 		if err != nil {
 			out.Encode(message{Type: "error", Message: "asec: " + err.Error()})
 			return exitFailed
@@ -106,7 +104,7 @@ func compose(ctx context.Context, env Env, args []string) int {
 	return exitInvalid
 }
 
-func run(ctx context.Context, env Env, args []string) int {
+func run(env Env, args []string) int {
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
 	}
@@ -114,7 +112,7 @@ func run(ctx context.Context, env Env, args []string) int {
 		fmt.Fprint(env.Err, usage)
 		return exitInvalid
 	}
-	secrets, err := env.secrets(ctx)
+	secrets, err := env.secrets()
 	if err != nil {
 		fmt.Fprintf(env.Err, "asec run: %v\n", err)
 		return exitFailed
@@ -137,12 +135,12 @@ func run(ctx context.Context, env Env, args []string) int {
 	return exitOK
 }
 
-func get(ctx context.Context, env Env, args []string) int {
+func get(env Env, args []string) int {
 	if len(args) != 1 {
 		fmt.Fprint(env.Err, usage)
 		return exitInvalid
 	}
-	secrets, err := env.secrets(ctx)
+	secrets, err := env.secrets()
 	if err != nil {
 		fmt.Fprintf(env.Err, "asec get: %v\n", err)
 		return exitFailed

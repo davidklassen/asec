@@ -1,14 +1,13 @@
 package store
 
 import (
-	"context"
 	"fmt"
 
 	"go.yaml.in/yaml/v3"
 )
 
-func readSops(ctx context.Context, c Config) (map[string]string, error) {
-	out, err := output(ctx, "sops", "decrypt", c.File)
+func readSops(c Config) (map[string]string, error) {
+	out, err := output("sops", "decrypt", c.File)
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -22,7 +21,7 @@ func TestLoad(t *testing.T) {
 		{
 			name:   "sops",
 			config: "store: sops\nfile: secrets.dev.yaml\n",
-			want:   Config{Store: "sops", File: "DIR/secrets.dev.yaml"},
+			want:   Config{Store: "sops", File: "secrets.dev.yaml"},
 		},
 		{
 			name:   "aws without region",
@@ -52,11 +51,11 @@ func TestLoad(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, ConfigFile), []byte(tt.config), 0o644); err != nil {
+			t.Chdir(t.TempDir())
+			if err := os.WriteFile(ConfigFile, []byte(tt.config), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			got, err := Load(dir)
+			got, err := Load()
 			if tt.err != "" {
 				if err == nil || err.Error() != tt.err {
 					t.Fatalf("got error %v, want %s", err, tt.err)
@@ -65,9 +64,6 @@ func TestLoad(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
-			}
-			if tt.want.File != "" {
-				tt.want.File = filepath.Join(dir, filepath.Base(tt.want.File))
 			}
 			if got != tt.want {
 				t.Errorf("got %+v, want %+v", got, tt.want)

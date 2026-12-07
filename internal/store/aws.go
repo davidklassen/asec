@@ -1,14 +1,13 @@
 package store
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 )
 
-func readAWS(ctx context.Context, c Config) (map[string]string, error) {
-	out, err := output(ctx, "aws", "secretsmanager", "get-secret-value", "--secret-id", c.Secret, "--region", c.Region, "--output", "json")
+func readAWS(c Config) (map[string]string, error) {
+	out, err := output("aws", "secretsmanager", "get-secret-value", "--secret-id", c.Secret, "--region", c.Region, "--output", "json")
 	if err != nil {
 		return nil, err
 	}

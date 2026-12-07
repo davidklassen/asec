@@ -2,11 +2,9 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -29,15 +27,14 @@ type result struct {
 	out, err string
 }
 
-func asec(t *testing.T, read func(context.Context, store.Config) (map[string]string, error), args ...string) result {
+func asec(t *testing.T, read func(store.Config) (map[string]string, error), args ...string) result {
 	t.Helper()
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, store.ConfigFile), []byte("store: sops\nfile: secrets.yaml\n"), 0o644); err != nil {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(store.ConfigFile, []byte("store: sops\nfile: secrets.yaml\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	code := Main(context.Background(), args, Env{
-		Dir:     dir,
+	code := Main(args, Env{
 		In:      strings.NewReader(""),
 		Out:     &out,
 		Err:     &errOut,
@@ -48,11 +45,11 @@ func asec(t *testing.T, read func(context.Context, store.Config) (map[string]str
 	return result{code, out.String(), errOut.String()}
 }
 
-func secrets(context.Context, store.Config) (map[string]string, error) {
+func secrets(store.Config) (map[string]string, error) {
 	return map[string]string{"API_KEY": "k1", "CERT": "line one\nline two"}, nil
 }
 
-func loggedOut(context.Context, store.Config) (map[string]string, error) {
+func loggedOut(store.Config) (map[string]string, error) {
 	return nil, errors.New("the login is not valid")
 }
 
@@ -63,7 +60,7 @@ func TestMainCommands(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		read func(context.Context, store.Config) (map[string]string, error)
+		read func(store.Config) (map[string]string, error)
 		args []string
 		want result
 	}{
@@ -140,9 +137,9 @@ func TestMainCommands(t *testing.T) {
 
 func TestNoConfig(t *testing.T) {
 	var errOut bytes.Buffer
-	dir := t.TempDir()
-	code := Main(context.Background(), []string{"get", "API_KEY"}, Env{Dir: dir, Out: &bytes.Buffer{}, Err: &errOut, Read: secrets})
-	want := "asec get: open " + filepath.Join(dir, store.ConfigFile) + ": no such file or directory\n"
+	t.Chdir(t.TempDir())
+	code := Main([]string{"get", "API_KEY"}, Env{Out: &bytes.Buffer{}, Err: &errOut, Read: secrets})
+	want := "asec get: open asec.yaml: no such file or directory\n"
 	if code != 1 || errOut.String() != want {
 		t.Errorf("got code %d and %q, want code 1 and %q", code, errOut.String(), want)
 	}
