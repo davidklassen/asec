@@ -60,23 +60,21 @@ func Load() (Config, error) {
 
 // Read returns the secrets of the store of c, by name.
 func Read(c Config) (map[string]string, error) {
-	var (
-		what    string
-		secrets map[string]string
-		err     error
-	)
 	switch c.Store {
 	case awsSecretsManager:
-		what = "AWS secret " + c.Secret
-		secrets, err = readAWS(c)
+		secrets, err := readAWS(c)
+		if err != nil {
+			return nil, fmt.Errorf("AWS secret %s: %w", c.Secret, err)
+		}
+		return secrets, nil
 	case sops:
-		what = "sops file " + c.File
-		secrets, err = readSops(c)
+		secrets, err := readSops(c)
+		if err != nil {
+			return nil, fmt.Errorf("sops file %s: %w", c.File, err)
+		}
+		return secrets, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", what, err)
-	}
-	return secrets, nil
+	return nil, fmt.Errorf("unknown store %q", c.Store)
 }
 
 // output runs the command of a store and returns its standard output. The

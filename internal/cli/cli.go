@@ -24,6 +24,7 @@ const usage = `usage:
   asec run -- <command> [<argument>...]
   asec get <name>
   asec version
+  asec help
 
 Docker Compose runs asec compose for a provider service of type asec.
 `
@@ -53,6 +54,10 @@ func Main(args []string, env Env) int {
 	case "get":
 		return get(env, args[1:])
 	case "version":
+		if len(args) != 1 {
+			fmt.Fprint(env.Err, usage)
+			return exitInvalid
+		}
 		fmt.Fprintf(env.Out, "asec %s %s/%s\n", env.Version, runtime.GOOS, runtime.GOARCH)
 		return exitOK
 	case "help", "-h", "--help":
@@ -80,7 +85,7 @@ type message struct {
 // compose handles the call of Docker Compose:
 // asec compose --project-name=<name> up|down <service>.
 func compose(env Env, args []string) int {
-	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-") })
+	args = slices.DeleteFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
 	if len(args) == 0 {
 		fmt.Fprint(env.Err, usage)
 		return exitInvalid
