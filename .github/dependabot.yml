@@ -4,13 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
-  # Without allow, Dependabot skips indirect modules.
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: weekly
-    allow:
-      - dependency-type: all
     groups:
       go-modules:
         patterns: ["*"]
